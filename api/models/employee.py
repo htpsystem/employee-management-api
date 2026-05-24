@@ -1,5 +1,7 @@
-from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.validators import MinLengthValidator, RegexValidator
+from django.db import models
+
 
 class EmployeeManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
@@ -7,123 +9,74 @@ class EmployeeManager(BaseUserManager):
             raise ValueError("The Email must be set")
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
-        user.set_password(password)
-        user.save()
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save(using=self._db)
         return user
 
     def create_superuser(self, email, password=None, **extra_fields):
-        extra_fields.setdefault('is_staff', True)
-        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
         return self.create_user(email, password, **extra_fields)
-    
+
+
 class Employee(AbstractBaseUser, PermissionsMixin):
+    GENDER_CHOICES = [("M", "Male"), ("F", "Female"), ("O", "Other")]
+    MARITAL_STATUS_CHOICES = [
+        ("M", "Married"),
+        ("U", "Un-Married"),
+        ("W", "Widow/Widower"),
+        ("D", "Divorced"),
+    ]
+    QUALIFICATION_CHOICES = [
+        ("IL", "Illiterate"),
+        ("NMT", "Non-Matric"),
+        ("MT", "Matric"),
+        ("SSC", "Senior-Secondary"),
+        ("UG", "Graduate/Undergraduate"),
+        ("PG", "Postgraduate"),
+        ("DOC", "Doctorate"),
+        ("TEC", "Technical (Professional)"),
+    ]
+
     name = models.CharField(max_length=100)
+    employee_code = models.CharField(max_length=30, unique=True , blank=True, null=True)
     dob = models.DateField()
-    mobile = models.CharField(max_length=15)
+    mobile = models.CharField(max_length=10, validators=[RegexValidator(r"^\d{10}$")])
     email = models.EmailField(unique=True)
-    other_email = models.EmailField(unique=True)
-    gender = models.CharField(max_length=1, choices=[('M', 'Male'), ('F', 'Female'), ('O', 'Other')])
-    marital_status = models.CharField(max_length=1, choices=[('M', 'Married'), ('U', 'Un-Married'), ('W', 'Widow/Widower'), ('D', 'Divorced')])
-    qualification = models.CharField(max_length=3, choices=[('IL', 'Illiterate'), ('NMT', 'Non-Matric'), ('MT', 'Matric'), ('SSC', 'Senior-Secondary'), ('UG', 'Graduate/Undergraduate'), ('PG', 'Postgraduate'), ('DOC', 'Doctorate'), ('TEC', 'Technical (Professional)')])
-    aadhar = models.CharField(max_length=12, unique=True)
-    pan = models.CharField(max_length=10, unique=True)
+    other_email = models.EmailField(blank=True, null=True)
+    gender = models.CharField(max_length=1, choices=GENDER_CHOICES)
+    marital_status = models.CharField(max_length=1, choices=MARITAL_STATUS_CHOICES)
+    qualification = models.CharField(max_length=3, choices=QUALIFICATION_CHOICES)
+    aadhar = models.CharField(max_length=12, unique=True, validators=[RegexValidator(r"^\d{12}$")])
+    pan = models.CharField(
+        max_length=10,
+        unique=True,
+        validators=[RegexValidator(r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$")],
+    )
+    uan = models.CharField(max_length=12, blank=True, null=True, validators=[MinLengthValidator(12)])
+    esic_ip_number = models.CharField(max_length=17, blank=True, null=True)
     role = models.CharField(max_length=100)
+    department = models.CharField(max_length=100 , blank=True, null=True)
+    designation = models.CharField(max_length=100 , blank=True, null=True)
     join_date = models.DateField()
     end_date = models.DateField(blank=True, null=True)
+    bank_account_number = models.CharField(max_length=34 , blank=True, null=True)
+    bank_ifsc = models.CharField(max_length=11 , blank=True, null=True)
     is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = EmployeeManager()
 
-    USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['name']
-    
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["name", "employee_code"]
+
+    class Meta:
+        ordering = ["created_at"]
+
     def __str__(self):
         return self.email
-    
-    class Meta:
-        verbose_name = 'Employee'
-        verbose_name_plural = 'Employees'
-        ordering = ['created_at']
-
-    def save(self, *args, **kwargs):
-        if not self.mobile.isdigit() or len(self.mobile) < 10:
-            raise ValueError("Mobile number must be a valid 10-digit number.")
-        if not self.aadhar.isdigit() or len(self.aadhar) != 12:
-            raise ValueError("Aadhar number must be a 12-digit number.")
-        if not self.pan.isalnum() or len(self.pan) != 10:
-            raise ValueError("PAN number must be a valid 10-character alphanumeric string.")
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        if not self.name:
-            raise ValueError("Name cannot be empty.")
-        if not self.email:
-            raise ValueError("Email cannot be empty.")
-        if not self.role:
-            raise ValueError("Role cannot be empty.")
-        if not self.join_date:
-            raise ValueError("Join date cannot be empty.")
-        if self.end_date and self.end_date < self.join_date:
-            raise ValueError("End date cannot be earlier than join date.")
-        super().clean()
-
-    def get_full_name(self):
-        return f"{self.name} ({self.role})"
-    
-    def get_age(self):
-        from datetime import date
-        today = date.today()
-        age = today.year - self.dob.year - ((today.month, today.day) < (self.dob.month, self.dob.day))
-        return age
-    
-    def get_mobile(self):
-        return f"{self.mobile[:3]}-{self.mobile[3:6]}-{self.mobile[6:]}"
-    
-    def get_email_domain(self):
-        return self.email.split('@')[1] if '@' in self.email else None
-    
-    def get_aadhar_last_four(self):
-        return self.aadhar[-4:] if len(self.aadhar) >= 4 else self.aadhar
-    
-    def get_pan_first_three(self):
-        return self.pan[:3] if len(self.pan) >= 3 else self.pan
-    
-    def get_pan_last_three(self):
-        return self.pan[-3:] if len(self.pan) >= 3 else self.pan
-    
-    def get_join_date_formatted(self):
-        return self.join_date.strftime("%d-%m-%Y") if self.join_date else None
-    
-    def get_end_date_formatted(self):
-        return self.end_date.strftime("%d-%m-%Y") if self.end_date else None
-    
-    def get_employee_status(self):
-        return "Active" if self.is_active else "Inactive"
-    
-    def get_employee_details(self):
-        return {
-            "name": self.name,
-            "dob": self.dob.strftime("%d-%m-%Y"),
-            "mobile": self.get_mobile(),
-            "email": self.email,
-            "other_email": self.other_email,
-            "qualification": self.qualification,
-            "marital_status": self.marital_status,
-            "gender": self.gender,
-            "aadhar": f"****{self.get_aadhar_last_four()}",
-            "pan": f"{self.get_pan_first_three()}***{self.get_pan_last_three()}",
-            "role": self.role,
-            "join_date": self.get_join_date_formatted(),
-            "end_date": self.get_end_date_formatted(),
-            "status": self.get_employee_status()
-        }
-    
-    def get_employee_summary(self):
-        return {
-            "name": self.name,
-            "role": self.role,
-            "status": self.get_employee_status(),
-            "join_date": self.get_join_date_formatted()
-        }
