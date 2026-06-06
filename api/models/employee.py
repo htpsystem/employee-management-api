@@ -19,6 +19,13 @@ class EmployeeManager(BaseUserManager):
     def create_superuser(self, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_active", True)
+
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superuser must have is_staff=True.")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superuser must have is_superuser=True.")
+
         return self.create_user(email, password, **extra_fields)
 
 
@@ -43,25 +50,27 @@ class Employee(AbstractBaseUser, PermissionsMixin):
 
     name = models.CharField(max_length=100)
     employee_code = models.CharField(max_length=30, unique=True , blank=True, null=True)
-    dob = models.DateField()
-    mobile = models.CharField(max_length=10, validators=[RegexValidator(r"^\d{10}$")])
+    dob = models.DateField(blank=True, null=True)
+    mobile = models.CharField(max_length=10, blank=True, null=True, validators=[RegexValidator(r"^\d{10}$")])
     email = models.EmailField(unique=True)
     other_email = models.EmailField(blank=True, null=True)
-    gender = models.CharField(max_length=1, choices=GENDER_CHOICES)
-    marital_status = models.CharField(max_length=1, choices=MARITAL_STATUS_CHOICES)
-    qualification = models.CharField(max_length=3, choices=QUALIFICATION_CHOICES)
-    aadhar = models.CharField(max_length=12, unique=True, validators=[RegexValidator(r"^\d{12}$")])
+    gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, null=True)
+    marital_status = models.CharField(max_length=1, choices=MARITAL_STATUS_CHOICES, blank=True, null=True)
+    qualification = models.CharField(max_length=3, choices=QUALIFICATION_CHOICES, blank=True, null=True)
+    aadhar = models.CharField(max_length=12, unique=True, blank=True, null=True, validators=[RegexValidator(r"^\d{12}$")])
     pan = models.CharField(
         max_length=10,
         unique=True,
+        blank=True,
+        null=True,
         validators=[RegexValidator(r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$")],
     )
     uan = models.CharField(max_length=12, blank=True, null=True, validators=[MinLengthValidator(12)])
     esic_ip_number = models.CharField(max_length=17, blank=True, null=True)
-    role = models.CharField(max_length=100)
+    role = models.CharField(max_length=100, blank=True, null=True)
     department = models.CharField(max_length=100 , blank=True, null=True)
     designation = models.CharField(max_length=100 , blank=True, null=True)
-    join_date = models.DateField()
+    join_date = models.DateField(blank=True, null=True)
     end_date = models.DateField(blank=True, null=True)
     bank_account_number = models.CharField(max_length=34 , blank=True, null=True)
     bank_ifsc = models.CharField(max_length=11 , blank=True, null=True)
@@ -73,7 +82,7 @@ class Employee(AbstractBaseUser, PermissionsMixin):
     objects = EmployeeManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["name", "employee_code"]
+    REQUIRED_FIELDS = ["name"]
 
     class Meta:
         ordering = ["created_at"]
