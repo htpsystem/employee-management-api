@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth import logout
 from rest_framework.status import HTTP_200_OK, HTTP_401_UNAUTHORIZED, HTTP_404_NOT_FOUND, HTTP_500_INTERNAL_SERVER_ERROR
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from api.serializers.employee import EmployeeAuthSerializer
 import msal
 
 User = get_user_model()
@@ -56,7 +57,7 @@ class AuthViewSet(ViewSet):
                 email = result["id_token_claims"].get("preferred_username")
                 user = User.objects.get(email=email)
                 django_login(request, user)
-                return Response(user.get_employee_details())
+                return Response(EmployeeAuthSerializer(user).data)
             return Response(result, status=HTTP_401_UNAUTHORIZED)
         except User.DoesNotExist:
             return Response({"error": f"User '{email}'  does not exist"}, status=HTTP_404_NOT_FOUND)

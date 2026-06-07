@@ -11,3 +11,22 @@ class EmployeeSerializer(serializers.ModelSerializer):
         model = Employee
         fields = "__all__"
         read_only_fields = ["created_at", "updated_at"]
+
+
+class EmployeeAuthSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Employee
+        fields = [
+            "id",
+            "name",
+            "email",
+            "employee_code",
+            "role",
+            "department",
+            "designation",
+            "is_active",
+            "is_staff",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
